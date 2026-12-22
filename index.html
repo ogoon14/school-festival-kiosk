@@ -68,7 +68,7 @@
   #doneScreen{background:linear-gradient(180deg,#fff3d6,#ffe3ae);text-align:center;padding:40px 20px}
   #doneScreen .check{font-size:74px}
   #doneScreen h2{font-size:clamp(26px,7vw,40px);font-weight:900;margin-top:6px}
-  .order-num{font-size:clamp(70px,22vw,140px);font-weight:900;color:#d92323;line-height:1.05;margin:10px 0}
+  .order-num{font-size:clamp(48px,15vw,96px);word-break:keep-all;font-weight:900;color:#d92323;line-height:1.05;margin:10px 0}
   .order-num small{font-size:.35em;color:#8a6a45}
   .done-list{background:#fff;border-radius:20px;padding:18px 20px;max-width:460px;margin:14px auto;
     text-align:left;font-size:18px;font-weight:700;box-shadow:0 4px 16px rgba(120,70,20,.14)}
@@ -110,6 +110,22 @@
   .danger-btn{width:100%;padding:14px;border-radius:14px;background:#fde3e3;color:#c81e1e;font-weight:900;font-size:16px;margin-top:10px}
   .plain-btn{width:100%;padding:14px;border-radius:14px;background:#f3e7d3;color:#8a6a45;font-weight:900;font-size:16px;margin-top:10px}
   .empty{color:#b59a72;font-weight:700;text-align:center;padding:16px 0}
+  .name-label{font-size:16px;font-weight:900;color:#7a5326;margin-bottom:8px}
+  .name-input{width:100%;font-size:26px;font-weight:900;text-align:center;padding:15px;
+    border:3px solid #f0c987;border-radius:16px;outline:none;margin-bottom:16px;background:#fffaf0}
+  .name-input:focus{border-color:#e5322d}
+  .order-card{background:#fff7e8;border:2px solid #f0d9ae;border-radius:18px;padding:14px 16px;margin-bottom:10px}
+  .order-card.done{opacity:.5;background:#f5f5f5;border-color:#e3e3e3}
+  .order-card .head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .order-card .who{font-size:22px;font-weight:900}
+  .order-card .when{font-size:13px;font-weight:800;color:#a07c4e;white-space:nowrap}
+  .order-card .what{font-size:17px;font-weight:800;margin-top:6px;line-height:1.45}
+  .order-card .foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+  .order-card .amt{font-size:19px;font-weight:900;color:#d92323}
+  .done-toggle{padding:11px 18px;border-radius:13px;font-weight:900;font-size:16px;background:#e5322d;color:#fff}
+  .order-card.done .done-toggle{background:#d8d8d8;color:#666}
+  .wait-badge{background:#e5322d;color:#fff;font-size:12px;font-weight:900;border-radius:999px;padding:3px 10px;vertical-align:middle;margin-left:6px}
+  .done-badge{background:#9a9a9a;color:#fff;font-size:12px;font-weight:900;border-radius:999px;padding:3px 10px;vertical-align:middle;margin-left:6px}
 </style>
 </head>
 <body>
@@ -142,9 +158,9 @@
 <section id="doneScreen" class="screen">
   <div class="check">🎉</div>
   <h2>주문이 완료됐어요!</h2>
-  <div class="order-num"><small>주문번호</small><br><span id="doneNum">1</span>번</div>
+  <div class="order-num"><small>주문한 사람</small><br><span id="doneName"></span>님</div>
   <div class="done-list" id="doneList"></div>
-  <p class="done-note">카운터에서 주문번호를 보여주고 결제해주세요 💛</p>
+  <p class="done-note">카운터에서 이름을 말하고 결제해주세요 💛</p>
   <button class="big-btn" onclick="goMain(true)">확인</button>
   <div class="countdown" id="countdown"></div>
 </section>
@@ -153,6 +169,8 @@
 <div class="modal-bg" id="confirmBg">
   <div class="modal">
     <h3>이대로 주문할까요? 🍜</h3>
+    <div class="name-label">✏️ 주문하는 사람 이름을 적어주세요</div>
+    <input class="name-input" id="nameInput" type="text" maxlength="12" placeholder="예) 김민준" autocomplete="off">
     <div id="confirmList"></div>
     <div class="modal-btns">
       <button class="btn-cancel" onclick="closeModal('confirmBg')">더 고를래요</button>
@@ -182,6 +200,10 @@
       <div class="stat"><div class="v" id="statSales">0원</div><div class="l">오늘 매출</div></div>
     </div>
     <div class="admin-sec">
+      <h4 id="orderLogTitle">주문 내역 (시킨 메뉴)</h4>
+      <div id="orderLog"></div>
+    </div>
+    <div class="admin-sec">
       <h4>메뉴별 판매 수량</h4>
       <div id="statItems"></div>
     </div>
@@ -189,11 +211,6 @@
       <h4>가격 · 품절 설정</h4>
       <div id="adminItems"></div>
     </div>
-    <div class="admin-sec">
-      <h4>최근 주문</h4>
-      <div id="orderLog"></div>
-    </div>
-    <button class="plain-btn" onclick="resetNumber()">주문번호 1번부터 다시 시작</button>
     <button class="danger-btn" onclick="resetAll()">오늘 주문 기록 전부 지우기</button>
     <div class="modal-btns">
       <button class="btn-ok" onclick="closeModal('adminBg')">닫기</button>
@@ -216,8 +233,7 @@ const store = {
   set(k, v){ try{ localStorage.setItem('kiosk_'+k, JSON.stringify(v)); }catch(e){} }
 };
 let settings = store.get('settings', {});   // {id:{price, soldout}}
-let orders   = store.get('orders', []);     // [{num, items:{id:qty}, total, time}]
-let nextNum  = store.get('nextNum', 1);
+let orders   = store.get('orders', []);     // [{name, items:{id:qty}, total, time, done}]
 let cart = {};
 let doneTimer = null;
 
@@ -227,6 +243,7 @@ const menu = () => DEFAULT_MENU.map(m => ({
   soldout: !!settings[m.id]?.soldout
 }));
 const won = n => n.toLocaleString('ko-KR') + '원';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = id => document.getElementById(id);
 
 function show(id){
@@ -290,20 +307,27 @@ function linesHtml(lines){
        + `<div class="row sum"><span>합계</span><span>${won(tot)}</span></div>`;
 }
 function openConfirm(){
+  $('nameInput').value = '';
   $('confirmList').innerHTML = linesHtml(cartLines());
   $('confirmBg').classList.add('on');
+  setTimeout(() => $('nameInput').focus(), 150);
 }
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') placeOrder(); });
 function closeModal(id){ $(id).classList.remove('on'); }
 
 function placeOrder(){
+  const name = $('nameInput').value.trim();
+  if (!name){
+    alert('이름을 적어주세요 ✏️');
+    $('nameInput').focus();
+    return;
+  }
   const lines = cartLines();
   const tot = lines.reduce((s,l) => s + l.amount, 0);
-  const num = nextNum++;
-  orders.push({num, items:{...cart}, total:tot, time:new Date().toISOString()});
+  orders.push({name, items:{...cart}, total:tot, time:new Date().toISOString(), done:false});
   store.set('orders', orders);
-  store.set('nextNum', nextNum);
   closeModal('confirmBg');
-  $('doneNum').textContent = num;
+  $('doneName').textContent = name;
   $('doneList').innerHTML = linesHtml(lines);
   cart = {};
   show('doneScreen');
@@ -350,14 +374,26 @@ function renderAdmin(){
       <button class="toggle ${m.soldout ? 'off' : ''}" onclick="toggleSoldout('${m.id}')">
         ${m.soldout ? '품절 중' : '판매 중'}</button>
     </div>`).join('');
-  const recent = [...orders].reverse().slice(0, 15);
-  $('orderLog').innerHTML = recent.length ? recent.map(o => {
+  const waiting = orders.map((o,i) => ({o,i})).filter(x => !x.o.done);
+  const finished = orders.map((o,i) => ({o,i})).filter(x => x.o.done).reverse();
+  $('orderLogTitle').textContent = `주문 내역 (시킨 메뉴) · 대기 ${waiting.length}건`;
+  const card = ({o,i}) => {
     const names = Object.entries(o.items).map(([id,q]) =>
-      (DEFAULT_MENU.find(m => m.id === id)?.name || id) + '×' + q).join(', ');
+      (DEFAULT_MENU.find(m => m.id === id)?.name || id) + ' × ' + q).join('<br>');
     const t = new Date(o.time);
     const hh = String(t.getHours()).padStart(2,'0'), mm = String(t.getMinutes()).padStart(2,'0');
-    return `<div class="order-log"><span><b>${o.num}번</b> ${names}</span><span>${won(o.total)} · ${hh}:${mm}</span></div>`;
-  }).join('') : '<div class="empty">아직 주문이 없어요</div>';
+    return `<div class="order-card ${o.done ? 'done' : ''}">
+      <div class="head"><span class="who">${esc(o.name || '이름 없음')}${o.done
+        ? '<span class="done-badge">완료</span>' : '<span class="wait-badge">대기 중</span>'}</span>
+        <span class="when">${hh}:${mm}</span></div>
+      <div class="what">${names}</div>
+      <div class="foot"><span class="amt">${won(o.total)}</span>
+        <button class="done-toggle" onclick="toggleDone(${i})">${o.done ? '되돌리기' : '다 만들었어요 ✓'}</button></div>
+    </div>`;
+  };
+  $('orderLog').innerHTML = orders.length
+    ? waiting.map(card).join('') + finished.map(card).join('')
+    : '<div class="empty">아직 주문이 없어요</div>';
 }
 function setPrice(id, v){
   const price = Math.max(0, parseInt(v, 10) || 0);
@@ -370,15 +406,15 @@ function toggleSoldout(id){
   store.set('settings', settings);
   renderAdmin(); renderMenu();
 }
-function resetNumber(){
-  if (!confirm('주문번호를 1번부터 다시 시작할까요?')) return;
-  nextNum = 1; store.set('nextNum', nextNum);
-  alert('다음 주문부터 1번이에요');
+function toggleDone(i){
+  orders[i].done = !orders[i].done;
+  store.set('orders', orders);
+  renderAdmin();
 }
 function resetAll(){
   if (!confirm('오늘 주문 기록을 전부 지울까요? 되돌릴 수 없어요.')) return;
-  orders = []; nextNum = 1;
-  store.set('orders', orders); store.set('nextNum', nextNum);
+  orders = [];
+  store.set('orders', orders);
   renderAdmin();
 }
 renderMenu();
